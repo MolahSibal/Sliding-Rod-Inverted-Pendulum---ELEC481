@@ -129,7 +129,7 @@ C_real = [1 0 0 0;
 D_ideal = [0;0;0;0];
 D_real = [0;0];
 % Desired Transient Response Characteristics
-desired_theta = 10;
+desired_theta = 10; %Desired reference signal amplitude
 OS = 2;
 zeta = -log(OS/100)/(sqrt(pi^2+(log(OS/100))^2));
 ts = 3;
@@ -173,10 +173,14 @@ L = -place(A',C_real',p_obs)';
 A_o = A+L*C_real;
 B_o = [B+L*D_real -L];
 C_o = eye(4);
+C_theta_hat = [1 0 0 0];
+D_theta_hat = zeros(1,3);
 D_o = zeros(4,3);
+C_controller = K;
+D_controller = zeros(1,3);
 
 %% Full-Order Observer - State Estimation Comparison
-% sim("FullOrderObserverFeedbackSlidingRod.slx",10);
+% sim("FullOrderObserverFeedbackSlidingRod.slx",100);
 % % Actual states
 % theta     = rad2deg(data(:,1));
 % theta_dot = rad2deg(data(:,2));
@@ -280,69 +284,92 @@ R = zeros(4,1);
 
 S = T_inv*[inv(C_1);
           -L_2/C_1];
+
+
+
 %% Minimal-Order Observer - State Estimation Comparison
-sim("MinOrderObserverFeedbackSlidingRod.slx",10);
-% Actual states
-theta     = rad2deg(data(:,1));
-theta_dot = rad2deg(data(:,2));
-x         = data(:,3);
-x_dot     = data(:,4);
+% sim("MinOrderObserverFeedbackSlidingRod.slx",100);
+% % Actual states
+% theta     = rad2deg(data(:,1));
+% theta_dot = rad2deg(data(:,2));
+% x         = data(:,3);
+% x_dot     = data(:,4);
+% 
+% % Directly measured states
+% theta_measured = rad2deg(data_estimates(:,1));
+% x_measured     = data_estimates(:,3);
+% 
+% % Estimated states
+% theta_dot_hat = rad2deg(data_estimates(:,2));
+% x_dot_hat     = data_estimates(:,4);
+% 
+% figure('Color','w');
+% 
+% % Angular position
+% subplot(2,2,1);
+% plot(t,theta,'-b','LineWidth',1.2);
+% hold on;
+% plot(t,theta_measured,'--r','LineWidth',1.2);
+% xlabel('Time (s)');
+% ylabel('$\theta$ (deg)','Interpreter','latex');
+% title('Angular Position');
+% legend('Actual','Measured','Location','best');
+% grid on;
+% 
+% % Angular velocity
+% subplot(2,2,2);
+% plot(t,theta_dot,'-b','LineWidth',1.2);
+% hold on;
+% plot(t,theta_dot_hat,'--r','LineWidth',1.2);
+% xlabel('Time (s)');
+% ylabel('$\dot{\theta}$ (deg/s)','Interpreter','latex');
+% title('Angular Velocity');
+% legend('Actual','Estimated','Location','best');
+% grid on;
+% 
+% % Sliding rod position
+% subplot(2,2,3);
+% plot(t,x,'-b','LineWidth',1.2);
+% hold on;
+% plot(t,x_measured,'--r','LineWidth',1.2);
+% xlabel('Time (s)');
+% ylabel('$x$ (m)','Interpreter','latex');
+% title('Sliding Rod Position');
+% legend('Actual','Measured','Location','best');
+% grid on;
+% 
+% % Sliding rod velocity
+% subplot(2,2,4);
+% plot(t,x_dot,'-b','LineWidth',1.2);
+% hold on;
+% plot(t,x_dot_hat,'--r','LineWidth',1.2);
+% xlabel('Time (s)');
+% ylabel('$\dot{x}$ (m/s)','Interpreter','latex');
+% title('Sliding Rod Velocity');
+% legend('Actual','Estimated','Location','best');
+% grid on;
+% 
+% sgtitle('Minimal-Order Observer State Reconstruction');
 
-% Directly measured states
-theta_measured = rad2deg(data_estimates(:,1));
-x_measured     = data_estimates(:,3);
+%% Full-order observer-based controller
+A_FO = A_o + (B + L*D_real)*K;
+B_FO = -L;
+C_FO = K;
+D_FO = zeros(1,2);
 
-% Estimated states
-theta_dot_hat = rad2deg(data_estimates(:,2));
-x_dot_hat     = data_estimates(:,4);
+G_FO = tf(ss(A_FO,B_FO,C_FO,D_FO));
 
-figure('Color','w');
+%% Minimum-order observer-based controller
+A_MO = M + N*K*Q;
+B_MO = P + N*K*S;
+C_MO = K*Q;
+D_MO = K*S;
 
-% Angular position
-subplot(2,2,1);
-plot(t,theta,'-b','LineWidth',1.2);
-hold on;
-plot(t,theta_measured,'--r','LineWidth',1.2);
-xlabel('Time (s)');
-ylabel('$\theta$ (deg)','Interpreter','latex');
-title('Angular Position');
-legend('Actual','Measured','Location','best');
-grid on;
-
-% Angular velocity
-subplot(2,2,2);
-plot(t,theta_dot,'-b','LineWidth',1.2);
-hold on;
-plot(t,theta_dot_hat,'--r','LineWidth',1.2);
-xlabel('Time (s)');
-ylabel('$\dot{\theta}$ (deg/s)','Interpreter','latex');
-title('Angular Velocity');
-legend('Actual','Estimated','Location','best');
-grid on;
-
-% Sliding rod position
-subplot(2,2,3);
-plot(t,x,'-b','LineWidth',1.2);
-hold on;
-plot(t,x_measured,'--r','LineWidth',1.2);
-xlabel('Time (s)');
-ylabel('$x$ (m)','Interpreter','latex');
-title('Sliding Rod Position');
-legend('Actual','Measured','Location','best');
-grid on;
-
-% Sliding rod velocity
-subplot(2,2,4);
-plot(t,x_dot,'-b','LineWidth',1.2);
-hold on;
-plot(t,x_dot_hat,'--r','LineWidth',1.2);
-xlabel('Time (s)');
-ylabel('$\dot{x}$ (m/s)','Interpreter','latex');
-title('Sliding Rod Velocity');
-legend('Actual','Estimated','Location','best');
-grid on;
-
-sgtitle('Minimal-Order Observer State Reconstruction');
+G_MO = tf(ss(A_MO,B_MO,C_MO,D_MO));
+fprintf('Full Order Observer\n');
+disp(G_FO);
+fprintf('Minimum Order Observer\n');
+disp(G_MO);
 
 
 
